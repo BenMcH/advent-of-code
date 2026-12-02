@@ -12,8 +12,11 @@ def rotate_left(steps: Nat, colors: String) -> String:
     case 1n+remaining SCon{head, tail}:
       rotate_left(remaining, String.append(tail, SCon{head, SNil{}}))
 
-def look_ahead(offset: U32) -> String:
-  rotate_left(U32.to_nat(U32.mod(offset, 6)), "roygbv")
+def look_ahead(offset: Nat) -> String:
+  rotate_left(Nat.mod(offset, 6n), "roygbv")
+
+def wheel_at_total(total: U32) -> String:
+  look_ahead(U32.to_nat(U32.mod(total, 6)))
 
 def first_letter(colors: String) -> String:
   match colors:
@@ -23,7 +26,7 @@ def first_letter(colors: String) -> String:
       SCon{head, SNil{}}
 
 def current_letter(offset: U32) -> String:
-  first_letter(look_ahead(offset))
+  first_letter(wheel_at_total(offset))
 
 def choose_distance(matches: Bool, distance: U32, later: U32) -> U32:
   match matches:
@@ -54,7 +57,7 @@ def accumulate_offset(colors: String, +total: U32) -> U32:
     case SNil{}:
       total
     case SCon{color, rest}:
-      distance = lookup_offset(look_ahead(total), SCon{color, SNil{}})
+      distance = lookup_offset(wheel_at_total(total), SCon{color, SNil{}})
       accumulate_offset(rest, U32.add(total, distance))
 
 def calculate_total_offset(colors: String) -> U32:
@@ -101,7 +104,7 @@ def move_letter(move: String & U32) -> String:
   key
 
 def biggest_move(current: String, instructions: Map<&2, U32>) -> String:
-  wheel = look_ahead(lookup_offset(look_ahead(0), current))
+  wheel = look_ahead(U32.to_nat(lookup_offset(look_ahead(0n), current)))
   move_letter(farthest_instruction(Map.to_list(&2, U32, instructions), wheel, ("", 0)))
 
 def part_one(instructions: String) -> U32:
@@ -117,7 +120,7 @@ def total_farthest_moves(steps: Nat, +counts: Map<&2, U32>, +total: U32) -> U32:
       total
     case 1n+remaining:
       +key = biggest_move(current_letter(total), counts)
-      distance = lookup_offset(look_ahead(total), key)
+      distance = lookup_offset(wheel_at_total(total), key)
       next_counts = spend_instruction(key, Map.get(U32, 1, counts, key))
       total_farthest_moves(remaining, next_counts, U32.add(total, distance))
 
