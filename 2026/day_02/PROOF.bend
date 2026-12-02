@@ -26,3 +26,24 @@ def Laws.calculate_total_offset_wraps():
 
 def Laws.calculate_total_offset():
   {==}
+
+def Laws.collect_instructions():
+  {==}
+
+def Laws.current_letter():
+  {==}
+
+def Laws.current_letter_moves():
+  {==}
+
+def Laws.current_letter_wraps():
+  {==}
+
+def Laws.biggest_move():
+  {==}
+
+def Laws.biggest_move_without_reserve():
+  {==}
+
+def Laws.part_two_spends_each_instruction_once():
+  {==}

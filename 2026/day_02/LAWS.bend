@@ -31,3 +31,28 @@ law calculate_total_offset_wraps:
 
 law calculate_total_offset:
   {main.calculate_total_offset("vbgyor") == 30 : U32}
+
+def example_instructions() -> Map<&2, U32>:
+  Map.from_list(&2, U32, [("r", 4), ("y", 1), ("g", 1), ("b", 1)])
+
+
+law collect_instructions:
+  {main.collect_instructions("rygbrrr") == example_instructions() : Map<&2, U32>}
+
+law current_letter:
+  {main.current_letter(0) == "r" : String}
+
+law current_letter_moves:
+  {main.current_letter(1) == "o" : String}
+
+law current_letter_wraps:
+  {main.current_letter(7) == "o" : String}
+
+law biggest_move:
+  {main.biggest_move(main.current_letter(0), example_instructions()) == "r" : String}
+
+law biggest_move_without_reserve:
+  {main.biggest_move(main.current_letter(1), example_instructions()) == "r" : String}
+
+law part_two_spends_each_instruction_once:
+  {main.part_two("roygbvroygbvroygbv") == 103 : U32}
