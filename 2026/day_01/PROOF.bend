@@ -1,7 +1,11 @@
 import ./LAWS.bend as Laws
 
-def Laws.count_items_counts():
-  {==}
+def Laws.count_items_counts_occurrences(x, xs):
+  match xs:
+    case Nil{}:
+      {==}
+    case y <> rest:
+      ?TODO
 
 def Laws.count_items_counts_repeats():
   {==}
@@ -21,17 +25,8 @@ def Laws.bottom_three_returns_most_common_ids():
 def Laws.bottom_three_returns_most_common_ids_in_order():
   {==}
 
-def Laws.product_returns_multiplied_numbers():
+def Laws.product_with_empty_arg_is_one():
   {==}
 
-def Laws.product_multiplies():
-  {==}
-
-def Laws.empty_product_returns_1():
-  {==}
-
-def Laws.duplicate_numbers_included_in_product():
-  {==}
-
-def Laws.zero_zeros_product():
+def Laws.product_cons(x, l):
   {==}

@@ -17,8 +17,24 @@ def count_for(key: U32, counts: Map<&2, U32>) -> U32:
   lookup_value(Map.get(U32, 0, counts, U32.show(key)))
 
 
-law count_items_counts:
-  {count_for(55, day_1.count_items(sample_ids())) == 1 : U32}
+def count_step(matches: Bool, remaining: U32) -> U32:
+  match matches:
+    case True{}:
+      (1 + remaining : U32)
+    case False{}:
+      remaining
+
+def count(+x : U32, xs: List<&2, U32>) -> U32:
+  match xs:
+    case Nil{}:
+      0
+    case y <> rest:
+      count_step(U32.is_eq(x, y), count(x, rest))
+
+law count_items_counts_occurrences:
+  for x: U32
+  for xs: List<&2, U32>
+  {count_for(x, day_1.count_items(xs)) == count(x, xs) : U32}
 
 law count_items_counts_repeats:
   {count_for(57, day_1.count_items(sample_ids())) == 6 : U32}
@@ -38,18 +54,10 @@ law bottom_three_returns_most_common_ids:
 law bottom_three_returns_most_common_ids_in_order:
   {day_1.bottom_three(day_1.count_items(sample_ids())) == [55, 45, 78] : List<&2, U32>}
 
-
-law product_returns_multiplied_numbers:
-  {day_1.product([1,2,3,4]) == 24n : Nat}
-
-law product_multiplies:
-  {day_1.product([1,2,3,4]) == 24n : Nat}
-
-law empty_product_returns_1:
+law product_with_empty_arg_is_one:
   {day_1.product([]) == 1n : Nat}
 
-law duplicate_numbers_included_in_product:
-  {day_1.product([2,2]) == 4n : Nat}
-
-law zero_zeros_product:
-  {day_1.product([2,2, 0]) == 0n : Nat}
+law product_cons:
+  for x: U32
+  for l: List<&2, U32>
+  {day_1.product(x <> l) == Nat.mul(U32.to_nat(x), day_1.product(l)) : Nat}
