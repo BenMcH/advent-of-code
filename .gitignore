@@ -2,3 +2,6 @@
 inputs
 
 cache
+input.txt
+
+.DS_Store
