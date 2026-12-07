@@ -233,7 +233,7 @@ def apply_button(curr: Nat, button: Button) -> Nat:
       octify(curr)
     case Backspace{}:
       backspace(curr)
-    
+
 def apply_all(+curr: Nat, buttons: List<&2, Button>) -> List<&2, Nat>:
   match buttons:
     case Nil{}:
@@ -278,12 +278,67 @@ def part_one(buttons: List<&2, Button>) -> Nat:
 
   sum_unique_sorted(sorted, 0n)
 
+def record_display_result(n: Nat, fresh: List<&2, Nat>, update: Array<Bool> & Bool) -> Array<Bool> & List<&2, Nat>:
+  (visited, already_seen) = update
+  match already_seen:
+    case True{}:
+      (visited, fresh)
+    case False{}:
+      (visited, n <> fresh)
+
+def record_display(+n: Nat, visited: Array<Bool>, fresh: List<&2, Nat>, in_range: Bool) -> Array<Bool> & List<&2, Nat>:
+  match in_range:
+    case False{}:
+      (visited, fresh)
+    case True{}:
+      record_display_result(n, fresh, Array.swap(Bool, visited, U32.from_nat(n), True{}))
+
+def record_candidates(candidates: List<&2, Nat>, state: Array<Bool> & List<&2, Nat>) -> Array<Bool> & List<&2, Nat>:
+  match candidates:
+    case Nil{}:
+      state
+    case +n <> rest:
+      (visited, fresh) = state
+      record_candidates(rest, record_display(n, visited, fresh, Nat.is_lt(n, 10000n)))
+
+def reachable_go(fuel: Nat, state: Array<Bool> & List<&2, Nat>, +buttons: List<&2, Button>, seen: List<&2, Nat>) -> List<&2, Nat>:
+  match fuel:
+    case 0n:
+      (visited, frontier) = state
+      List.append(&2, Nat, frontier, seen)
+    case 1n+rest:
+      (visited, frontier) = state
+      match frontier:
+        case Nil{}:
+          seen
+        case +h <> +t:
+          candidates = advance(h <> t, buttons)
+          next = record_candidates(candidates, (visited, Nil{}))
+          reachable_go(rest, next, buttons, List.append(&2, Nat, h <> t, seen))
+
+def reachable_displays(buttons: List<&2, Button>) -> List<&2, Nat>:
+  # A depth-14 array covers every display from 0 through 9999.
+  visited = Array.set(Bool, Array.new(Bool, 14n, False{}), 0, True{})
+  reachable_go(10000n, (visited, [0n]), buttons, Nil{})
+
+def sum_displays(displays: List<&2, Nat>, total: U32) -> U32:
+  match displays:
+    case Nil{}:
+      total
+    case display <> rest:
+      sum_displays(rest, U32.add(total, U32.from_nat(display)))
+
+def part_two(buttons: List<&2, Button>) -> U32:
+  # The sum of all displays from 0 through 9999 fits in U32.
+  sum_displays(reachable_displays(buttons), 0)
+
 def main() -> IO(Unit):
   do IO<Unit>:
     file: String <- Resources.read("./input.txt")
     line: String = remove_sym(file)
 
     instructions: List<&2, String> = String.split(line, ' ')
-    buttons: List<&2, Button> = parse_buttons(instructions)
+    +buttons: List<&2, Button> = parse_buttons(instructions)
 
     IO.print(Nat.show(part_one(buttons)))
+    IO.print(U32.show(part_two(buttons)))
