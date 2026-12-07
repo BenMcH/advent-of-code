@@ -3,8 +3,15 @@
 import Base
 import ../resources.bend as Resources
 
-type Edge is Data:
-  Edge{from: String, to: String}
+def Adjacency() -> Data:
+  Map<&2, List<&2, String>>
+
+def prepend_neighbor(entry: Adjacency & List<&2, String>, node: String, neighbor: String) -> Adjacency:
+  (graph, neighbors) = entry
+  Map.set(&2, List<&2, String>, graph, node, neighbor <> neighbors)
+
+def add_neighbor(graph: Adjacency, +node: String, neighbor: String) -> Adjacency:
+  prepend_neighbor(Map.get(List<&2, String>, [], graph, node), node, neighbor)
 
 def parse_label(s: String) -> Maybe<&2, String>:
   match s:
@@ -13,131 +20,113 @@ def parse_label(s: String) -> Maybe<&2, String>:
     case _:
       Some{s}
 
-def parse_neighbors(xs: List<&2, String>, +from: String) -> Maybe<&2, List<&2, Edge>>:
-  match xs:
+def parse_neighbors(targets: List<&2, String>, +from: String, graph: Adjacency) -> Maybe<&2, Adjacency>:
+  match targets:
     case Nil{}:
-      Some{[]}
-    case Con{h, t}:
-      do Maybe<&2, List<&2, Edge>>:
-        to: String <- parse_label(String.trim(h))
-        edges: List<&2, Edge> <- parse_neighbors(t, from)
-        return Edge{from, to} <> edges
+      Some{graph}
+    case target <> tail:
+      do Maybe<&2, Adjacency>:
+        +to: String <- parse_label(String.trim(target))
+        updated: Adjacency = add_neighbor(add_neighbor(graph, from, to), to, from)
+        parse_neighbors(tail, from, updated)
 
-def parse_edge_line(s: String, parts: List<&2, String>) -> Maybe<&2, List<&2, Edge>>:
-  match s parts:
+def parse_line(line: String, parts: List<&2, String>, graph: Adjacency) -> Maybe<&2, Adjacency>:
+  match line parts:
     case SNil{} _:
-      Some{[]}
+      Some{graph}
     case _ Con{from, Con{targets, Nil{}}}:
-      do Maybe<&2, List<&2, Edge>>:
+      do Maybe<&2, Adjacency>:
         label: String <- parse_label(String.trim(from))
-        parse_neighbors(String.split(targets, ','), label)
+        parse_neighbors(String.split(targets, ','), label, graph)
     case _ _:
       None{}
 
-def parse_lines(lines: List<&2, String>) -> Maybe<&2, List<&2, Edge>>:
+def parse_lines(lines: List<&2, String>, graph: Adjacency) -> Maybe<&2, Adjacency>:
   match lines:
     case Nil{}:
-      Some{[]}
-    case Con{h, t}:
-      +line = String.trim(h)
-      do Maybe<&2, List<&2, Edge>>:
-        edges: List<&2, Edge> <- parse_edge_line(line, String.split(line, '-'))
-        rest: List<&2, Edge> <- parse_lines(t)
-        return List.append(&2, Edge, edges, rest)
+      Some{graph}
+    case head <> tail:
+      +line = String.trim(head)
+      do Maybe<&2, Adjacency>:
+        updated: Adjacency <- parse_line(line, String.split(line, '-'), graph)
+        parse_lines(tail, updated)
 
-def edge_list(parsed: Maybe<&2, List<&2, Edge>>) -> List<&2, Edge>:
+def parsed_graph(parsed: Maybe<&2, Adjacency>) -> Adjacency:
   match parsed:
     case None{}:
-      Nil{}
-    case Some{x}:
-      x
+      Map.new(&2, List<&2, String>)
+    case Some{graph}:
+      graph
 
-def set_incremented_degree(entry: Map<&2, Nat> & Nat, key: String) -> Map<&2, Nat>:
-  (degrees, degree) = entry
-  Map.set(&2, Nat, degrees, key, (degree + 1n : Nat))
+def AdjacencyEntry() -> Data:
+  +Sigma<String, _ => List<&2, String>>
 
-def increment_degree(degrees: Map<&2, Nat>, +key: String) -> Map<&2, Nat>:
-  set_incremented_degree(Map.get(Nat, 0n, degrees, key), key)
+def keep_node(drop: Bool, entry: AdjacencyEntry, graph: Adjacency) -> Adjacency:
+  match drop:
+    case True{}:
+      graph
+    case False{}:
+      (node, neighbors) = entry
+      Map.set(&2, List<&2, String>, graph, node, neighbors)
 
-def count_degrees(edges: List<&2, Edge>, degrees: Map<&2, Nat>) -> Map<&2, Nat>:
-  match edges:
+def degree(entry: AdjacencyEntry) -> Nat:
+  (_, neighbors) = entry
+  List.length(&2, String, neighbors)
+
+def select_survivors(entries: List<&2, AdjacencyEntry>, graph: Adjacency) -> Adjacency:
+  match entries:
     case Nil{}:
-      degrees
-    case Con{Edge{from, to}, tail}:
-      with_from = increment_degree(degrees, from)
-      count_degrees(tail, increment_degree(with_from, to))
+      graph
+    case +entry <> tail:
+      select_survivors(tail, keep_node(Nat.is_le(degree(entry), 3n), entry, graph))
 
-def show_degree(entry: +Sigma<String, _ => Nat>) -> String:
-  (node, degree) = entry
-  node ++ ": " ++ Nat.show(degree)
-
-def keep_edge(keep: Bool, edge: Edge, tail: List<&2, Edge>) -> List<&2, Edge>:
+def retain_neighbor(keep: Bool, node: String, tail: List<&2, String>) -> List<&2, String>:
   match keep:
     case True{}:
-      edge <> tail
+      node <> tail
     case False{}:
       tail
 
-def remaining_edges(edges: List<&2, Edge>, +survivors: Map<&2, Nat>) -> List<&2, Edge>:
-  match edges:
+def remaining_neighbors(neighbors: List<&2, String>, +survivors: Adjacency) -> List<&2, String>:
+  match neighbors:
     case Nil{}:
       Nil{}
-    case Edge{+from, +to} <> tail:
-      keep = Pair.snd(Map<&2, Nat>, Bool, Map.has(&2, Nat, survivors, from))
-          && Pair.snd(Map<&2, Nat>, Bool, Map.has(&2, Nat, survivors, to))
-      keep_edge(keep, Edge{from, to}, remaining_edges(tail, survivors))
+    case +node <> tail:
+      keep = Pair.snd(Adjacency, Bool, Map.has(&2, List<&2, String>, survivors, node))
+      retain_neighbor(keep, node, remaining_neighbors(tail, survivors))
 
-def seed_survivor(drop: Bool, node: String, degrees: Map<&2, Nat>) -> Map<&2, Nat>:
-  match drop:
-    case True{}:
-      degrees
-    case False{}:
-      Map.set(&2, Nat, degrees, node, 0n)
-
-def seed_survivors(entries: List<&2, +Sigma<String, _ => Nat>>, degrees: Map<&2, Nat>) -> Map<&2, Nat>:
+def prune_neighbors(entries: List<&2, AdjacencyEntry>, +survivors: Adjacency, graph: Adjacency) -> Adjacency:
   match entries:
     case Nil{}:
-      degrees
-    case head <> tail:
-      (+node, degree) = head
-      seeded = seed_survivor(Nat.is_le(degree, 3n), node, degrees)
-      seed_survivors(tail, seeded)
+      graph
+    case entry <> tail:
+      (node, neighbors) = entry
+      updated = Map.set(&2, List<&2, String>, graph, node, remaining_neighbors(neighbors, survivors))
+      prune_neighbors(tail, survivors, updated)
 
-def unwrap_layer(edges: List<&2, Edge>, degrees: Map<&2, Nat>) -> +Sigma<List<&2, Edge>, _ => Map<&2, Nat>>:
-  +seeded = seed_survivors(Map.to_list(&2, Nat, degrees), Map.new(&2, Nat))
-  +surviving_edges = remaining_edges(edges, seeded)
-  (surviving_edges, count_degrees(surviving_edges, seeded))
+def unwrap_layer(graph: Adjacency) -> Adjacency:
+  empty = Map.new(&2, List<&2, String>)
+  +survivors = select_survivors(Map.to_list(&2, List<&2, String>, graph), empty)
+  prune_neighbors(Map.to_list(&2, List<&2, String>, survivors), survivors, Map.new(&2, List<&2, String>))
 
-def layer_size(layer: +Sigma<List<&2, Edge>, _ => Map<&2, Nat>>) -> Nat:
-  (_, degrees) = layer
-  Map.size(&2, Nat, degrees)
-
-def cull_layers(
-  fuel: Nat,
-  done: Bool,
-  layer: +Sigma<List<&2, Edge>, _ => Map<&2, Nat>>
-) -> +Sigma<List<&2, Edge>, _ => Map<&2, Nat>>:
+def cull_layers(fuel: Nat, done: Bool, graph: Adjacency) -> Adjacency:
   match fuel done:
     case 0n _:
-      layer
+      graph
     case 1n+rest True{}:
-      layer
+      graph
     case 1n+rest False{}:
-      (edges, degrees) = layer
-      +next = unwrap_layer(edges, degrees)
-      cull_layers(rest, Nat.is_le(layer_size(next), 1n), next)
+      +next = unwrap_layer(graph)
+      cull_layers(rest, Nat.is_le(Map.size(&2, List<&2, String>, next), 1n), next)
 
-def show_layer(layer: +Sigma<List<&2, Edge>, _ => Map<&2, Nat>>) -> String:
-  (_, degrees) = layer
-  List.show(~&2, ~+Sigma<String, _ => Nat>, ~show_degree, Map.to_list(&2, Nat, degrees))
+def show_entry(entry: AdjacencyEntry) -> String:
+  (node, neighbors) = entry
+  node ++ ": " ++ Nat.show(List.length(&2, String, neighbors))
 
 def main() -> IO(Unit):
   do IO<Unit>:
     lines: List<&2, String> <- Resources.read_lines("./input.txt")
-
-    m_list: Maybe<&2, List<&2, Edge>> = parse_lines(lines)
-    +edges: List<&2, Edge> = edge_list(m_list)
-    degrees: Map<&2, Nat> = count_degrees(edges, Map.new(&2, Nat))
-    +initial: +Sigma<List<&2, Edge>, _ => Map<&2, Nat>> = (edges, degrees)
-    +size: Nat = layer_size(initial)
-    IO.print(show_layer(cull_layers(size, Nat.is_le(size, 1n), initial)))
+    +graph: Adjacency = parsed_graph(parse_lines(lines, Map.new(&2, List<&2, String>)))
+    +size: Nat = Map.size(&2, List<&2, String>, graph)
+    center: Adjacency = cull_layers(size, Nat.is_le(size, 1n), graph)
+    IO.print(List.show(~&2, ~AdjacencyEntry, ~show_entry, Map.to_list(&2, List<&2, String>, center)))
