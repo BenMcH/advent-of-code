@@ -192,9 +192,85 @@ def parse_lines(fuel: Nat, state: List<&2, String> & CoordinateMap) -> Coordinat
       parse_lines(rest, requeue(tail, try_parse(line, map)))
 
 
+def smt_integer(value: NNat) -> String:
+  match value:
+    case NNat{n, Positive{}}:
+      Nat.show(n)
+    case NNat{n, Negative{}}:
+      "(- "++Nat.show(n)++")"
+
+def smt_point(axis: String, name: String) -> String:
+  "("++axis++" \""++name++"\")"
+
+def smt_assert(left: String, right: String) -> String:
+  "(assert (= "++left++" "++right++"))\n"
+
+def smt_anchor(+name: String, point: Maybe<&2, Coordinate>, is_word: Bool, at_word: Bool) -> String:
+  match point is_word at_word:
+    case Some{Coordinate{x, y}} True{} True{}:
+      smt_assert(smt_point("x", name), smt_integer(x))++
+      smt_assert(smt_point("y", name), smt_integer(y))
+    case _ _ _:
+      ""
+
+def smt_offset_axis(+axis: String, name: String, target: String, offset: NNat) -> String:
+  smt_assert(smt_point(axis, name), "(+ "++smt_point(axis, target)++" "++smt_integer(offset)++")")
+
+def smt_offset(+name: String, +target: String, offset: Maybe<&2, Coordinate>, is_word: Bool, from_word: Bool) -> String:
+  match offset is_word from_word:
+    case Some{Coordinate{x, y}} True{} True{}:
+      smt_offset_axis("x", name, target, x)++smt_offset_axis("y", name, target, y)
+    case _ _ _:
+      ""
+
+def smt_midpoint_axis(+axis: String, name: String, a: String, b: String) -> String:
+  smt_assert("(* 2 "++smt_point(axis, name)++")", "(+ "++smt_point(axis, a)++" "++smt_point(axis, b)++")")
+
+def smt_midpoint(+name: String, +a: String, +b: String, is_word: Bool, between_word: Bool, and_word: Bool) -> String:
+  match is_word between_word and_word:
+    case True{} True{} True{}:
+      smt_midpoint_axis("x", name, a, b)++smt_midpoint_axis("y", name, a, b)
+    case _ _ _:
+      ""
+
+def smt_instruction(parts: List<&2, String>) -> String:
+  match parts:
+    case name <> verb <> keyword <> coord <> Nil{}:
+      smt_anchor(name, try_parse_coord(String.split(coord, ',')), String.eq(verb, "is"), String.eq(keyword, "at"))
+    case name <> verb <> coord <> keyword <> target <> Nil{}:
+      smt_offset(name, target, try_parse_coord(String.split(coord, ',')), String.eq(verb, "is"), String.eq(keyword, "from"))
+    case name <> verb <> keyword <> a <> conjunction <> b <> Nil{}:
+      smt_midpoint(name, a, b, String.eq(verb, "is"), String.eq(keyword, "between"), String.eq(conjunction, "and"))
+    case _:
+      ""
+
+def smt_instructions(lines: List<&2, String>) -> String:
+  match lines:
+    case Nil{}:
+      ""
+    case Con{line, tail}:
+      smt_instruction(String.split(line, ' '))++smt_instructions(tail)
+
+def finish_part_2_write(written: File & Result<&1, &1, U32 & String, Unit>) -> IO(Unit):
+  (file, result) = written
+  do IO<Unit>:
+    File.close(file)
+    IO.pass(Unit)(result)
+
+def write_part_2(lines: List<&2, String>) -> IO(Unit):
+  text = "(declare-fun x (String) Real)\n(declare-fun y (String) Real)\n"++
+    smt_instructions(lines)++
+    "(check-sat)\n(get-value ((x \"X\") (y \"X\")))\n"
+  do IO<Unit>:
+    file : File <- IO.try(File, File.open("part_2.z3", "w"))
+    written : File & Result<&1, &1, U32 & String, Unit> <- File.write(file, text)
+    finish_part_2_write(written)
+
 def main() -> IO(Unit):
   do IO<Unit>:
-    lines : List<&2, String> <- Resources.read_lines("./input.txt")
+    +lines : List<&2, String> <- Resources.read_lines("./input.txt")
     map: CoordinateMap = parse_lines(10000n, (lines, Map.new(&2, Maybe<&2, Coordinate>)))
 
-    IO.print("Part 1: "++Coordinate.show(Pair.snd(CoordinateMap, Maybe<&2, Coordinate>,lookup(map, "SHOVEL")))) 
+    IO.print("Part 1: "++Coordinate.show(Pair.snd(CoordinateMap, Maybe<&2, Coordinate>,lookup(map, "SHOVEL"))))
+    write_part_2(lines)
+    IO.print("Part 2 written to part_2.z3")
