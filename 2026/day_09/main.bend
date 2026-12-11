@@ -3,6 +3,7 @@
 import Base
 import ../resources.bend as Resources
 
+# Tiles and their representation
 type Position is Data:
   Obstruction{}
   Damaged{}
@@ -14,6 +15,31 @@ type Position is Data:
   UpLeft{}
   Unknown{}
 
+def Position.read(ch: Char) -> Position:
+  match ch:
+    case '#': Obstruction{}
+    case '.': Damaged{}
+    case '|': Vertical{}
+    case '-': Horizontal{}
+    case 'F': DownRight{}
+    case '7': DownLeft{}
+    case 'L': UpRight{}
+    case 'J': UpLeft{}
+    case _: Unknown{}
+
+def Position.show(pos: Position) -> String:
+  match pos:
+    case Obstruction{}: "#"
+    case Damaged{}: "."
+    case Vertical{}: "|"
+    case Horizontal{}: "-"
+    case DownRight{}: "F"
+    case DownLeft{}: "7"
+    case UpRight{}: "L"
+    case UpLeft{}: "J"
+    case Unknown{}: "?"
+
+# Print-time calculation
 def Position.microseconds.base(pos: Position) -> Nat:
   match pos:
     case Vertical{}: 2n
@@ -46,6 +72,7 @@ def sum_microseconds(remaining: Nat, +index: U32, +size: Nat, acc: Nat, pair: Ar
         Array.get(Position, arr, U32.add(index, 1)))
 
 
+# Local connection rules
 def connects_up(pos: Position) -> Bool:
   match pos:
     case Vertical{}: True{}
@@ -104,6 +131,7 @@ def deduce(+top: Position, +right: Position, +bottom: Position, +left: Position)
     fits(UpRight{}, top, right, bottom, left),
     fits(UpLeft{}, top, right, bottom, left))
 
+# Board neighbor lookup
 def neighbors.top(board: Array<Position>, index: U32, row: U32, size: U32) -> Array<Position> & Position:
   match row:
     case 0:
@@ -135,29 +163,33 @@ def neighbors.right(board: Array<Position>, index: U32, col: U32, size: U32) -> 
   neighbors.right.at(board, index, U32.is_eq(col, U32.sub(size, 1)))
 
 
-def neighbors.finish(pair: Array<Position> & Position, top: Position, right: Position, bottom: Position) -> Array<Position> & List<&2, Position>:
-  match pair:
-    case Tuple{board, left}: (board, [top, right, bottom, left])
+type Neighbors is Data:
+  Neighbors{top: Position, right: Position, bottom: Position, left: Position}
 
-def neighbors.get_left(pair: Array<Position> & Position, index: U32, col: U32, top: Position, right: Position) -> Array<Position> & List<&2, Position>:
+def neighbors.finish(pair: Array<Position> & Position, top: Position, right: Position, bottom: Position) -> Array<Position> & Neighbors:
+  match pair:
+    case Tuple{board, left}: (board, Neighbors{top, right, bottom, left})
+
+def neighbors.get_left(pair: Array<Position> & Position, index: U32, col: U32, top: Position, right: Position) -> Array<Position> & Neighbors:
   match pair:
     case Tuple{board, bottom}: neighbors.finish(neighbors.left(board, index, col), top, right, bottom)
 
-def neighbors.get_bottom(pair: Array<Position> & Position, +index: U32, row: U32, col: U32, +size: U32, top: Position) -> Array<Position> & List<&2, Position>:
+def neighbors.get_bottom(pair: Array<Position> & Position, +index: U32, row: U32, col: U32, +size: U32, top: Position) -> Array<Position> & Neighbors:
   match pair:
     case Tuple{board, right}: neighbors.get_left(neighbors.bottom(board, index, row, size), index, col, top, right)
 
-def neighbors.get_right(pair: Array<Position> & Position, +index: U32, row: U32, +col: U32, +size: U32) -> Array<Position> & List<&2, Position>:
+def neighbors.get_right(pair: Array<Position> & Position, +index: U32, row: U32, +col: U32, +size: U32) -> Array<Position> & Neighbors:
   match pair:
     case Tuple{board, top}: neighbors.get_bottom(neighbors.right(board, index, col, size), index, row, col, size, top)
 
-def neighbors(board: Array<Position>, +index: U32, size: Nat) -> Array<Position> & List<&2, Position>:
+def neighbors(board: Array<Position>, +index: U32, size: Nat) -> Array<Position> & Neighbors:
   +size_u32 : U32 = U32.from_nat(size)
   +col = U32.mod(index, size_u32)
   +row = U32.div(index, size_u32)
 
   neighbors.get_right(neighbors.top(board, index, row, size_u32), index, row, col, size_u32)
 
+# Repair passes
 def apply_position.write(
   board: Array<Position>, index: U32, result: Position
 ) -> Array<Position> & Bool:
@@ -166,13 +198,11 @@ def apply_position.write(
     case _: (Array.set(Position, board, index, result), True{})
 
 def apply_position.deduce(
-  pair: Array<Position> & List<&2, Position>, index: U32
+  pair: Array<Position> & Neighbors, index: U32
 ) -> Array<Position> & Bool:
   match pair:
-    case Tuple{board, Con{top, Con{right, Con{bottom, Con{left, Nil{}}}}}}:
+    case Tuple{board, Neighbors{top, right, bottom, left}}:
       apply_position.write(board, index, deduce(top, right, bottom, left))
-    case Tuple{board, _}:
-      (board, False{})
 
 def apply_position.at(
   pair: Array<Position> & Position, +index: U32, size: Nat
@@ -201,6 +231,9 @@ def pass(
     case 1n+remaining Tuple{board, inner_change}:
       pass(remaining, U32.add(index, 1), size, Bool.or(changed, inner_change), apply_position(board, index, size))
 
+def pass.board(+size: Nat, board: Array<Position>) -> Array<Position> & Bool:
+  pass(Nat.mul(size, size), 0, size, False{}, (board, False{}))
+
 def n_pass.next(fuel: Nat, +size: Nat, result: Array<Position> & Bool) -> Array<Position> & Bool:
   match fuel result:
     case _ Tuple{board, False{}}:
@@ -208,28 +241,17 @@ def n_pass.next(fuel: Nat, +size: Nat, result: Array<Position> & Bool) -> Array<
     case 0n Tuple{board, True{}}:
       (board, False{})
     case 1n+remainder Tuple{board, True{}}:
-      n_pass.next(remainder, size, pass(Nat.mul(size, size), 0, size, False{}, (board, False{})))
+      n_pass.next(remainder, size, pass.board(size, board))
 
 def n_pass(fuel: Nat, +size: Nat, board: Array<Position>) -> Array<Position> & Bool:
   match fuel:
     case 0n:
       (board, False{})
     case 1n+remainder:
-      n_pass.next(remainder, size, pass(Nat.mul(size, size), 0, size, False{}, (board, False{})))
+      n_pass.next(remainder, size, pass.board(size, board))
   
   
-def Position.read(ch: Char) -> Position:
-  match ch:
-    case '#': Obstruction{}
-    case '.': Damaged{}
-    case '|': Vertical{}
-    case '-': Horizontal{}
-    case 'F': DownRight{}
-    case '7': DownLeft{}
-    case 'L': UpRight{}
-    case 'J': UpLeft{}
-    case _: Unknown{}
-
+# Input and display
 def parse_row(+str: String, +row: Nat, +size: Nat, acc: Array<Position>) -> Array<Position>:
   match str:
     case SNil{}: acc
@@ -251,18 +273,6 @@ def parse_input(rows: List<&2, String>, +row: Nat, +size: Nat, acc: Array<Positi
           acc
         )
       )
-
-def Position.show(pos: Position) -> String:
-  match pos:
-    case Obstruction{}: "#"
-    case Damaged{}: "."
-    case Vertical{}: "|"
-    case Horizontal{}: "-"
-    case DownRight{}: "F"
-    case DownLeft{}: "7"
-    case UpRight{}: "L"
-    case UpLeft{}: "J"
-    case Unknown{}: "?"
 
 def show_board.end_row(remainder: Nat) -> IO(Unit):
   match remainder:
@@ -293,4 +303,4 @@ def main() -> IO(Unit):
     board: Array<Position> = Pair.fst(Array<Position>, Bool, n_pass(Nat.mul(size, size), size, board))
 
     total: Nat = sum_microseconds(Nat.mul(size, size), 0, size, 0n, Array.get(Position, board, 0))
-    IO.print(Nat.show(total))
+    IO.print("Part 1: "++Nat.show(total))
