@@ -14,6 +14,38 @@ type Position is Data:
   UpLeft{}
   Unknown{}
 
+def Position.microseconds.base(pos: Position) -> Nat:
+  match pos:
+    case Vertical{}: 2n
+    case Horizontal{}: 3n
+    case DownRight{}: 5n
+    case DownLeft{}: 7n
+    case UpRight{}: 11n
+    case UpLeft{}: 13n
+    case _: 0n
+
+def Position.microseconds.position_factor(loc: U32, +size: Nat) -> Nat:
+  +index = U32.to_nat(loc)
+  row = Nat.div(index, size)
+  col = Nat.mod(index, size)
+
+  Nat.add(1n, Nat.add(row, Nat.mul(1000n, col)))
+
+def Position.microseconds(loc: U32, size: Nat, position: Position) -> Nat:
+  Nat.mul(
+    Position.microseconds.base(position),
+    Position.microseconds.position_factor(loc, size)
+  )
+
+def sum_microseconds(remaining: Nat, +index: U32, +size: Nat, acc: Nat, pair: Array<Position> & Position) -> Nat:
+  match remaining pair:
+    case 0n _: acc
+    case 1n+rest Tuple{arr, position}:
+      sum_microseconds(rest, U32.add(index, 1), size,
+        Nat.add(acc, Position.microseconds(index, size, position)),
+        Array.get(Position, arr, U32.add(index, 1)))
+
+
 def connects_up(pos: Position) -> Bool:
   match pos:
     case Vertical{}: True{}
@@ -169,8 +201,21 @@ def pass(
     case 1n+remaining Tuple{board, inner_change}:
       pass(remaining, U32.add(index, 1), size, Bool.or(changed, inner_change), apply_position(board, index, size))
 
-def n_pass(fuel: Nat, size: Nat, board: Array<Position>) -> Array<Position> & Bool:
-# TODO repeatedly call pass until no fuel or unchanged
+def n_pass.next(fuel: Nat, +size: Nat, result: Array<Position> & Bool) -> Array<Position> & Bool:
+  match fuel result:
+    case _ Tuple{board, False{}}:
+      (board, True{})
+    case 0n Tuple{board, True{}}:
+      (board, False{})
+    case 1n+remainder Tuple{board, True{}}:
+      n_pass.next(remainder, size, pass(Nat.mul(size, size), 0, size, False{}, (board, False{})))
+
+def n_pass(fuel: Nat, +size: Nat, board: Array<Position>) -> Array<Position> & Bool:
+  match fuel:
+    case 0n:
+      (board, False{})
+    case 1n+remainder:
+      n_pass.next(remainder, size, pass(Nat.mul(size, size), 0, size, False{}, (board, False{})))
   
   
 def Position.read(ch: Char) -> Position:
@@ -245,6 +290,7 @@ def main() -> IO(Unit):
     depth: Nat = Nat.mul(2n, Nat.add(1n, U32.log2(U32.from_nat(size))))
     board: Array<Position> = parse_input(file, 0n, size, [Obstruction{} : Position^depth])
 
-    # show_board(size, board)
-    #
-    IO.print("___")
+    board: Array<Position> = Pair.fst(Array<Position>, Bool, n_pass(Nat.mul(size, size), size, board))
+
+    total: Nat = sum_microseconds(Nat.mul(size, size), 0, size, 0n, Array.get(Position, board, 0))
+    IO.print(Nat.show(total))
