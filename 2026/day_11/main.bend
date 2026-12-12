@@ -124,12 +124,12 @@ def parse_lines.instruction(acc: List<&2, Instruction>, instruction: Maybe<&2, I
     case Some{instruction}:
       instruction <> acc
 
-def parse_lines(lines: List<&2, String>, acc: List<&2, Instruction>) -> List<&2, Instruction>:
+def parse_lines(lines: List<&2, String>) -> List<&2, Instruction>:
   match lines:
     case Nil{}:
-      acc
+      []
     case h <> t:
-      parse_lines(t, parse_lines.instruction(acc, Instruction.read(h)))
+      parse_lines.instruction(parse_lines(t), Instruction.read(h))
 
 def execute_instructions(instructions: List<&2,  Instruction>, acc: Signed.Int) -> Signed.Int:
   match instructions:
@@ -142,7 +142,7 @@ def main() -> IO(Unit):
   do IO<Unit>:
     lines : List<&2, String> <- Resources.read_lines("./input.txt")
 
-    instructions: List<&2, Instruction> = List.reverse(&2, Instruction, parse_lines(lines, []))
+    instructions: List<&2, Instruction> = parse_lines(lines)
 
     start: Signed.Int = Signed.Int{2026n, Signed.Positive{}}
     result: Signed.Int = execute_instructions(instructions, start)
