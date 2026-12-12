@@ -1,85 +1,28 @@
 # Advent of Code 2026, Day 7
 # Run with: bend main.bend
 import Base
+import ../Int.bend as Signed
 import ../resources.bend as Resources
 
-type Sign is Data:
-  Positive{}
-  Negative{}
-
-type NNat is Data:
-  NNat{n: Nat, positive: Sign}
-
-def maybe_nat(n: Maybe<&2, Nat>) -> Nat:
-  match n:
-    case None{}:
-      999999n
-    case Some{x}:
-      x
-
-def NNat.read(s: String) -> NNat:
-  match s:
-    case SCon{'-', x}:
-      NNat{maybe_nat(Nat.read(x)), Negative{}}
-    case SCon{'+', x}:
-      NNat{maybe_nat(Nat.read(x)), Positive{}}
-    case x:
-      NNat{maybe_nat(Nat.read(x)), Positive{}}
-
-def NNat.show(n: NNat) -> String:
-  match n:
-  case NNat{x, Positive{}}:
-    Nat.show(x)
-  case NNat{x, Negative{}}:
-    "-"++Nat.show(x)
-
 type Coordinate is Data:
-  Coordinate{x: NNat, y: NNat}
+  Coordinate{x: Signed.Int, y: Signed.Int}
 
 def Coordinate.show(c: Maybe<&2, Coordinate>) -> String:
   match c:
     case Some{Coordinate{x, y}}:
-      NNat.show(x)++","++NNat.show(y)
+      Signed.Int.show(x)++","++Signed.Int.show(y)
     case None{}:
       "NO COORDINATES"
-
-def NNat.add_mixed(pos: Nat, neg: Nat, order: Cmp) -> NNat:
-  match order:
-    case LT{}:
-      NNat{Nat.sub(neg, pos), Negative{}}
-    case EQ{}:
-      NNat{0n, Positive{}}
-    case GT{}:
-      NNat{Nat.sub(pos, neg), Positive{}}
-
-def NNat.add(a: NNat, b: NNat) -> NNat:
-  match a b:
-    case NNat{+x, Positive{}} NNat{+y, Positive{}}:
-      NNat{(x + y : Nat), Positive{}}
-    case NNat{+x, Negative{}} NNat{+y, Negative{}}:
-      NNat{(x + y : Nat), Negative{}}
-    case NNat{+x, Positive{}} NNat{+y, Negative{}}:
-      NNat.add_mixed(x, y, Nat.cmp(x, y))
-    case NNat{+x, Negative{}} NNat{+y, Positive{}}:
-      NNat.add_mixed(y, x, Nat.cmp(y, x))
 
 def Coordinate.add(a: Coordinate, b: Coordinate) -> Coordinate:
   match a b:
     case Coordinate{ax, ay} Coordinate{bx, by}:
-      Coordinate{NNat.add(ax, bx), NNat.add(ay, by)}
-
-def NNat.half(value: NNat) -> NNat:
-  match value:
-    case NNat{n, sign}:
-      NNat{Nat.div(n, 2n), sign}
-
-def NNat.midpoint(a: NNat, b: NNat) -> NNat:
-  NNat.half(NNat.add(a, b))
+      Coordinate{Signed.Int.add(ax, bx), Signed.Int.add(ay, by)}
 
 def midpoint(a: Coordinate, b: Coordinate) -> Coordinate:
   match a b:
     case Coordinate{ax, ay} Coordinate{bx, by}:
-      Coordinate{NNat.midpoint(ax, bx), NNat.midpoint(ay, by)}
+      Coordinate{Signed.Int.midpoint(ax, bx), Signed.Int.midpoint(ay, by)}
 
 def CoordinateMap() -> Data:
   Map<&2, Maybe<&2, Coordinate>>
@@ -87,10 +30,17 @@ def CoordinateMap() -> Data:
 def lookup(map: CoordinateMap, key: String) -> CoordinateMap & Maybe<&2, Coordinate>:
   Map.get(Maybe<&2, Coordinate>, None{}, map, key)
 
+def coordinate_from_values(x: Maybe<&2, Signed.Int>, y: Maybe<&2, Signed.Int>) -> Maybe<&2, Coordinate>:
+  match x y:
+    case Some{a} Some{b}:
+      Some{Coordinate{a, b}}
+    case _ _:
+      None{}
+
 def try_parse_coord(con: List<&2, String>) -> Maybe<&2, Coordinate>:
   match con:
   case +h <> t <> Nil{}:
-    Some{Coordinate{NNat.read(h), NNat.read(t)}}
+    coordinate_from_values(Signed.Int.read(h), Signed.Int.read(t))
   case _:
     None{}
 
@@ -192,11 +142,11 @@ def parse_lines(fuel: Nat, state: List<&2, String> & CoordinateMap) -> Coordinat
       parse_lines(rest, requeue(tail, try_parse(line, map)))
 
 
-def smt_integer(value: NNat) -> String:
+def smt_integer(value: Signed.Int) -> String:
   match value:
-    case NNat{n, Positive{}}:
+    case Signed.Int{n, Signed.Positive{}}:
       Nat.show(n)
-    case NNat{n, Negative{}}:
+    case Signed.Int{n, Signed.Negative{}}:
       "(- "++Nat.show(n)++")"
 
 def smt_point(axis: String, name: String) -> String:
@@ -213,7 +163,7 @@ def smt_anchor(+name: String, point: Maybe<&2, Coordinate>, is_word: Bool, at_wo
     case _ _ _:
       ""
 
-def smt_offset_axis(+axis: String, name: String, target: String, offset: NNat) -> String:
+def smt_offset_axis(+axis: String, name: String, target: String, offset: Signed.Int) -> String:
   smt_assert(smt_point(axis, name), "(+ "++smt_point(axis, target)++" "++smt_integer(offset)++")")
 
 def smt_offset(+name: String, +target: String, offset: Maybe<&2, Coordinate>, is_word: Bool, from_word: Bool) -> String:

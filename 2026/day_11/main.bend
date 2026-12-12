@@ -1,141 +1,51 @@
 # Advent of Code 2026, Day 10
 # Run with: bend main.bend
 import Base
+import ../Int.bend as Signed
 import ../resources.bend as Resources
 
-type Sign is Data:
-  Positive{}
-  Negative{}
-
-def  Sign.negate(s: Sign) -> Sign:
-  match s:
-    case Positive{}:
-      Negative{}
-    case Negative{}:
-      Positive{}
-
-type NNat is Data:
-  NNat{n: Nat, positive: Sign}
-
-def NNat.with_sign(n: Maybe<&2, Nat>, sign: Sign) -> Maybe<&2, NNat>:
-  match n:
-    case None{}:
-      None{}
-    case Some{x}:
-      Some{NNat{x, sign}}
-
-def NNat.read(s: String) -> Maybe<&2, NNat>:
-  match s:
-    case SCon{'-', x}:
-      NNat.with_sign(Nat.read(x), Negative{})
-    case SCon{'+', x}:
-      NNat.with_sign(Nat.read(x), Positive{})
-    case x:
-      NNat.with_sign(Nat.read(x), Positive{})
-
-def NNat.show(n: NNat) -> String:
-  match n:
-  case NNat{x, Positive{}}:
-    Nat.show(x)
-  case NNat{x, Negative{}}:
-    "-"++Nat.show(x)
-
-def NNat.add_mixed(pos: Nat, neg: Nat, order: Cmp) -> NNat:
-  match order:
-    case LT{}:
-      NNat{Nat.sub(neg, pos), Negative{}}
-    case EQ{}:
-      NNat{0n, Positive{}}
-    case GT{}:
-      NNat{Nat.sub(pos, neg), Positive{}}
-
-def NNat.add(a: NNat, b: NNat) -> NNat:
-  match a b:
-    case NNat{+x, Positive{}} NNat{+y, Positive{}}:
-      NNat{(x + y : Nat), Positive{}}
-    case NNat{+x, Negative{}} NNat{+y, Negative{}}:
-      NNat{(x + y : Nat), Negative{}}
-    case NNat{+x, Positive{}} NNat{+y, Negative{}}:
-      NNat.add_mixed(x, y, Nat.cmp(x, y))
-    case NNat{+x, Negative{}} NNat{+y, Positive{}}:
-      NNat.add_mixed(y, x, Nat.cmp(y, x))
-
-def NNat.negate(n: NNat) -> NNat:
-  match n:
-    case NNat{n, sign}:
-      NNat{n, Sign.negate(sign)}
-
-
-# Both signs of zero represent the same number.
-def NNat.cmp_nonzero(a: Nat, b: Nat, sa: Sign, sb: Sign) -> Cmp:
-  match sa sb:
-    case Positive{} Positive{}:
-      Nat.cmp(a, b)
-    case Negative{} Negative{}:
-      Nat.cmp(b, a)
-    case Positive{} Negative{}:
-      GT{}
-    case Negative{} Positive{}:
-      LT{}
-
-def NNat.cmp_zero(a: Nat, b: Nat, sa: Sign, sb: Sign, az: Bool, bz: Bool) -> Cmp:
-  match az bz:
-    case True{} True{}:
-      EQ{}
-    case True{} False{}:
-      NNat.cmp_nonzero(a, b, Positive{}, sb)
-    case False{} True{}:
-      NNat.cmp_nonzero(a, b, sa, Positive{})
-    case False{} False{}:
-      NNat.cmp_nonzero(a, b, sa, sb)
-
-def NNat.cmp(a: NNat, b: NNat) -> Cmp:
-  match a b:
-    case NNat{+x, sx} NNat{+y, sy}:
-      NNat.cmp_zero(x, y, sx, sy, Nat.is_eq(x, 0n), Nat.is_eq(y, 0n))
-
 type Operation is Data:
-  Add{val: NNat}       # acc + val
-  Reflect{val: NNat}   # val - acc
+  Add{val: Signed.Int}       # acc + val
+  Reflect{val: Signed.Int}   # val - acc
 
 type Condition is Data:
   Always{}
-  LessThan{val: NNat}
-  GreaterThan{val: NNat}
+  LessThan{val: Signed.Int}
+  GreaterThan{val: Signed.Int}
 
 type Instruction is Data:
   Instruction{condition: Condition, operation: Operation}
 
 
-def Operation.execute(acc: NNat, operation: Operation) -> NNat:
+def Operation.execute(acc: Signed.Int, operation: Operation) -> Signed.Int:
   match operation:
     case Add{val}:
-      NNat.add(acc, val)
+      Signed.Int.add(acc, val)
     case Reflect{val}:
-      NNat.add(val, NNat.negate(acc))
+      Signed.Int.add(val, Signed.Int.negate(acc))
 
-def Condition.matches(acc: NNat, condition: Condition) -> Bool:
+def Condition.matches(acc: Signed.Int, condition: Condition) -> Bool:
   match condition:
     case Always{}:
       True{}
     case LessThan{val}:
-      Cmp.is_lt(NNat.cmp(acc, val))
+      Cmp.is_lt(Signed.Int.cmp(acc, val))
     case GreaterThan{val}:
-      Cmp.is_gt(NNat.cmp(acc, val))
+      Cmp.is_gt(Signed.Int.cmp(acc, val))
 
-def Instruction.execute_if(acc: NNat, operation: Operation, applies: Bool) -> NNat:
+def Instruction.execute_if(acc: Signed.Int, operation: Operation, applies: Bool) -> Signed.Int:
   match applies:
     case False{}:
       acc
     case True{}:
       Operation.execute(acc, operation)
 
-def Instruction.execute(+acc: NNat, instruction: Instruction) -> NNat:
+def Instruction.execute(+acc: Signed.Int, instruction: Instruction) -> Signed.Int:
   match instruction:
     case Instruction{condition, operation}:
       Instruction.execute_if(acc, operation, Condition.matches(acc, condition))
 
-def Operation.from_number(n: Maybe<&2, NNat>, add: Bool) -> Maybe<&2, Operation>:
+def Operation.from_number(n: Maybe<&2, Signed.Int>, add: Bool) -> Maybe<&2, Operation>:
   match n add:
     case Some{x} True{}:
       Some{Add{x}}
@@ -147,16 +57,16 @@ def Operation.from_number(n: Maybe<&2, NNat>, add: Bool) -> Maybe<&2, Operation>
 def Operation.read_choice(a: String, b: String, add: Bool, reflect: Bool) -> Maybe<&2, Operation>:
   match add reflect:
     case True{} _:
-      Operation.from_number(NNat.read(b), True{})
+      Operation.from_number(Signed.Int.read(b), True{})
     case False{} True{}:
-      Operation.from_number(NNat.read(a), False{})
+      Operation.from_number(Signed.Int.read(a), False{})
     case False{} False{}:
       None{}
 
 def Operation.read(+a: String, +op: String, +b: String) -> Maybe<&2, Operation>:
   Operation.read_choice(a, b, String.eq(a, "acc") && String.eq(op, "+"), String.eq(b, "acc") && String.eq(op, "-"))
 
-def Condition.from_signed(n: Maybe<&2, NNat>, less: Bool) -> Maybe<&2, Condition>:
+def Condition.from_signed(n: Maybe<&2, Signed.Int>, less: Bool) -> Maybe<&2, Condition>:
   match n less:
     case Some{x} True{}:
       Some{LessThan{x}}
@@ -168,9 +78,9 @@ def Condition.from_signed(n: Maybe<&2, NNat>, less: Bool) -> Maybe<&2, Condition
 def Condition.read_choice(value: String, less: Bool, greater: Bool) -> Maybe<&2, Condition>:
   match less greater:
     case True{} _:
-      Condition.from_signed(NNat.read(value), True{})
+      Condition.from_signed(Signed.Int.read(value), True{})
     case False{} True{}:
-      Condition.from_signed(NNat.read(value), False{})
+      Condition.from_signed(Signed.Int.read(value), False{})
     case False{} False{}:
       None{}
 
@@ -221,7 +131,7 @@ def parse_lines(lines: List<&2, String>, acc: List<&2, Instruction>) -> List<&2,
     case h <> t:
       parse_lines(t, parse_lines.instruction(acc, Instruction.read(h)))
 
-def execute_instructions(instructions: List<&2,  Instruction>, acc: NNat) -> NNat:
+def execute_instructions(instructions: List<&2,  Instruction>, acc: Signed.Int) -> Signed.Int:
   match instructions:
     case Nil{}:
       acc
@@ -234,7 +144,7 @@ def main() -> IO(Unit):
 
     instructions: List<&2, Instruction> = List.reverse(&2, Instruction, parse_lines(lines, []))
 
-    start: NNat = NNat{2026n, Positive{}}
-    result: NNat = execute_instructions(instructions, start)
+    start: Signed.Int = Signed.Int{2026n, Signed.Positive{}}
+    result: Signed.Int = execute_instructions(instructions, start)
 
-    IO.print("Part 1: " ++ NNat.show(result))
+    IO.print("Part 1: " ++ Signed.Int.show(result))
