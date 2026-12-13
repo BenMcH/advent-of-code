@@ -21,7 +21,7 @@ def Operation.execute(acc: Signed.Int, operation: Operation) -> Signed.Int:
     case Add{val}:
       Signed.Int.add(acc, val)
     case Reflect{val}:
-      Signed.Int.add(val, Signed.Int.negate(acc))
+      Signed.Int.sub(val, acc)
 
 def Condition.matches(acc: Signed.Int, condition: Condition) -> Bool:
   match condition:
@@ -44,72 +44,41 @@ def Instruction.execute(+acc: Signed.Int, instruction: Instruction) -> Signed.In
     case Instruction{condition, operation}:
       Instruction.execute_if(acc, operation, Condition.matches(acc, condition))
 
-def Operation.from_number(n: Maybe<&2, Signed.Int>, add: Bool) -> Maybe<&2, Operation>:
-  match n add:
-    case Some{x} True{}:
-      Some{Add{x}}
-    case Some{x} False{}:
-      Some{Reflect{x}}
-    case None{} _:
+def Operation.read(a: String, op: String, b: String) -> Maybe<&2, Operation>:
+  match a op b:
+    case "acc" "+" value:
+      do Maybe<&2, Operation>:
+        x : Signed.Int <- Signed.Int.read(value)
+        return Add{x}
+    case value "-" "acc":
+      do Maybe<&2, Operation>:
+        x : Signed.Int <- Signed.Int.read(value)
+        return Reflect{x}
+    case _ _ _:
       None{}
 
-def Operation.read_choice(a: String, b: String, add: Bool, reflect: Bool) -> Maybe<&2, Operation>:
-  match add reflect:
-    case True{} _:
-      Operation.from_number(Signed.Int.read(b), True{})
-    case False{} True{}:
-      Operation.from_number(Signed.Int.read(a), False{})
-    case False{} False{}:
-      None{}
-
-def Operation.read(+a: String, +op: String, +b: String) -> Maybe<&2, Operation>:
-  Operation.read_choice(a, b, String.eq(a, "acc") && String.eq(op, "+"), String.eq(b, "acc") && String.eq(op, "-"))
-
-def Condition.from_signed(n: Maybe<&2, Signed.Int>, less: Bool) -> Maybe<&2, Condition>:
-  match n less:
-    case Some{x} True{}:
-      Some{LessThan{x}}
-    case Some{x} False{}:
-      Some{GreaterThan{x}}
-    case None{} _:
-      None{}
-
-def Condition.read_choice(value: String, less: Bool, greater: Bool) -> Maybe<&2, Condition>:
-  match less greater:
-    case True{} _:
-      Condition.from_signed(Signed.Int.read(value), True{})
-    case False{} True{}:
-      Condition.from_signed(Signed.Int.read(value), False{})
-    case False{} False{}:
-      None{}
-
-def Instruction.combine(op: Maybe<&2, Operation>, condition: Maybe<&2, Condition>) -> Maybe<&2, Instruction>:
-  match op condition:
-    case Some{x} Some{c}:
-      Some{Instruction{c, x}}
-    case _ _:
-      None{}
-
-def Instruction.read_unconditional(a: String, op: String, b: String, valid: Bool) -> Maybe<&2, Instruction>:
-  match valid:
-    case True{}:
-      Instruction.combine(Operation.read(a, op, b), Some{Always{}})
-    case False{}:
-      None{}
-
-def Instruction.read_conditional(a: String, op: String, b: String, +cmp: String, value: String, valid: Bool) -> Maybe<&2, Instruction>:
-  match valid:
-    case True{}:
-      Instruction.combine(Operation.read(a, op, b), Condition.read_choice(value, String.eq(cmp, "<"), String.eq(cmp, ">")))
-    case False{}:
+def Condition.read(words: List<&2, String>) -> Maybe<&2, Condition>:
+  match words:
+    case Nil{}:
+      Some{Always{}}
+    case "if" <> "acc" <> "<" <> value <> Nil{}:
+      do Maybe<&2, Condition>:
+        x : Signed.Int <- Signed.Int.read(value)
+        return LessThan{x}
+    case "if" <> "acc" <> ">" <> value <> Nil{}:
+      do Maybe<&2, Condition>:
+        x : Signed.Int <- Signed.Int.read(value)
+        return GreaterThan{x}
+    case _:
       None{}
 
 def Instruction.read_words(words: List<&2, String>) -> Maybe<&2, Instruction>:
   match words:
-    case lhs <> eq <> a <> op <> b <> Nil{}:
-      Instruction.read_unconditional(a, op, b, String.eq(lhs, "acc") && String.eq(eq, "="))
-    case lhs <> eq <> a <> op <> b <> keyword <> subject <> cmp <> value <> Nil{}:
-      Instruction.read_conditional(a, op, b, cmp, value, String.eq(lhs, "acc") && String.eq(eq, "=") && String.eq(keyword, "if") && String.eq(subject, "acc"))
+    case "acc" <> "=" <> a <> op <> b <> rest:
+      do Maybe<&2, Instruction>:
+        operation : Operation <- Operation.read(a, op, b)
+        condition : Condition <- Condition.read(rest)
+        return Instruction{condition, operation}
     case _:
       None{}
 
@@ -140,25 +109,6 @@ def execute_instructions(instructions: List<&2,  Instruction>, acc: Signed.Int) 
 type Interval is Data:
   Interval{lo: Signed.Int, hi: Signed.Int}
 
-def int_min_choose(a: Signed.Int, b: Signed.Int, order: Cmp) -> Signed.Int:
-  match order:
-    case GT{}: b
-    case _: a
-
-def int_min(+a: Signed.Int, +b: Signed.Int) -> Signed.Int:
-  int_min_choose(a, b, Signed.Int.cmp(a, b))
-
-def int_max_choose(a: Signed.Int, b: Signed.Int, order: Cmp) -> Signed.Int:
-  match order:
-    case LT{}: b
-    case _: a
-
-def int_max(+a: Signed.Int, +b: Signed.Int) -> Signed.Int:
-  int_max_choose(a, b, Signed.Int.cmp(a, b))
-
-def int_step(x: Signed.Int, sign: Signed.Sign) -> Signed.Int:
-  Signed.Int.add(x, Signed.Int{1n, sign})
-
 def interval_put(lo: Signed.Int, hi: Signed.Int, tail: List<&2, Interval>, order: Cmp) -> List<&2, Interval>:
   match order:
     case GT{}: tail
@@ -170,18 +120,18 @@ def interval_add(+lo: Signed.Int, +hi: Signed.Int, tail: List<&2, Interval>) -> 
 def interval_reverse(interval: Interval, op: Operation) -> Interval:
   match interval op:
     case Interval{lo, hi} Add{+val}:
-      Interval{Signed.Int.add(lo, Signed.Int.negate(val)), Signed.Int.add(hi, Signed.Int.negate(val))}
+      Interval{Signed.Int.sub(lo, val), Signed.Int.sub(hi, val)}
     case Interval{lo, hi} Reflect{+val}:
-      Interval{Signed.Int.add(val, Signed.Int.negate(hi)), Signed.Int.add(val, Signed.Int.negate(lo))}
+      Interval{Signed.Int.sub(val, hi), Signed.Int.sub(val, lo)}
 
 def interval_branches(original: Interval, reversed: Interval, condition: Condition, tail: List<&2, Interval>) -> List<&2, Interval>:
   match original reversed condition:
     case _ Interval{lo, hi} Always{}:
       interval_add(lo, hi, tail)
     case Interval{lo, hi} Interval{a, b} LessThan{+val}:
-      interval_add(a, int_min(b, int_step(val, Signed.Negative{})), interval_add(int_max(lo, val), hi, tail))
+      interval_add(a, Signed.Int.min(b, Signed.Int.dec(val)), interval_add(Signed.Int.max(lo, val), hi, tail))
     case Interval{lo, hi} Interval{a, b} GreaterThan{+val}:
-      interval_add(int_max(a, int_step(val, Signed.Positive{})), b, interval_add(lo, int_min(hi, val), tail))
+      interval_add(Signed.Int.max(a, Signed.Int.inc(val)), b, interval_add(lo, Signed.Int.min(hi, val), tail))
 
 def interval_apply_one(+interval: Interval, instruction: Instruction, tail: List<&2, Interval>) -> List<&2, Interval>:
   match instruction:
@@ -202,12 +152,12 @@ def interval_le(a: Interval, b: Interval) -> Bool:
 def interval_merge_choose(a: Signed.Int, b: Signed.Int, lo: Signed.Int, hi: Signed.Int, acc: List<&2, Interval>, separate: Bool) -> Interval & List<&2, Interval>:
   match separate:
     case True{}: (Interval{lo, hi}, Interval{a, b} <> acc)
-    case False{}: (Interval{a, int_max(b, hi)}, acc)
+    case False{}: (Interval{a, Signed.Int.max(b, hi)}, acc)
 
 def interval_merge_compare(current: Interval, acc: List<&2, Interval>, +lo: Signed.Int, hi: Signed.Int) -> Interval & List<&2, Interval>:
   match current:
     case Interval{a, +b}:
-      interval_merge_choose(a, b, lo, hi, acc, Cmp.is_gt(Signed.Int.cmp(lo, int_step(b, Signed.Positive{}))))
+      interval_merge_choose(a, b, lo, hi, acc, Cmp.is_gt(Signed.Int.cmp(lo, Signed.Int.inc(b))))
 
 def interval_merge(xs: List<&2, Interval>, state: Interval & List<&2, Interval>) -> List<&2, Interval>:
   match xs state:
@@ -231,7 +181,7 @@ def interval_count(xs: List<&2, Interval>, total: Nat) -> Nat:
   match xs:
     case Nil{}: total
     case Interval{lo, hi} <> t:
-      interval_count(t, (total + interval_size(Signed.Int.add(hi, Signed.Int.negate(lo))) : Nat))
+      interval_count(t, (total + interval_size(Signed.Int.sub(hi, lo)) : Nat))
 
 # Disjoint outputs have disjoint preimages, so batches can be counted separately.
 type Task is Data:

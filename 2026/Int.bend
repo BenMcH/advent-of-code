@@ -98,3 +98,28 @@ def Int.half(value: Int) -> Int:
 
 def Int.midpoint(a: Int, b: Int) -> Int:
   Int.half(Int.add(a, b))
+
+def Int.min_choose(a: Int, b: Int, order: Cmp) -> Int:
+  match order:
+    case GT{}: b
+    case _: a
+
+def Int.min(+a: Int, +b: Int) -> Int:
+  Int.min_choose(a, b, Int.cmp(a, b))
+
+def Int.max_choose(a: Int, b: Int, order: Cmp) -> Int:
+  match order:
+    case LT{}: b
+    case _: a
+
+def Int.max(+a: Int, +b: Int) -> Int:
+  Int.max_choose(a, b, Int.cmp(a, b))
+
+def Int.sub(a: Int, b: Int) -> Int:
+  Int.add(a, Int.negate(b))
+
+def Int.inc(x: Int) -> Int:
+  Int.add(x, Int{1n, Positive{}})
+
+def Int.dec(x: Int) -> Int:
+  Int.add(x, Int{1n, Negative{}})
